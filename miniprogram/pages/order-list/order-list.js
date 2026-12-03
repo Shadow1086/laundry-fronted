@@ -159,7 +159,7 @@ Page(newcomerTour.attachPage({
       return;
     }
     wx.navigateTo({
-      url: `/pages/order-detail/order-detail?orderId=${encodeURIComponent(String(orderId))}`,
+      url: `/pages/order-detail/order-detail?orderId=${encodeURIComponent(String(orderId))}&view=customer`,
     });
   },
 

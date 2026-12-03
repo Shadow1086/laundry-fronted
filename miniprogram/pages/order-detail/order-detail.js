@@ -5,9 +5,33 @@ const deviceCommandApi = require('../../api/device-command');
 const errorUtil = require('../../utils/error');
 const doorConfirmation = require('../../services/door-confirmation');
 const staffOrderApi = require('../../api/staff-order');
-const areaAdminApi = require('../../api/area-admin');
 const scanContext = require('../../utils/scan-context');
 const session = require('../../utils/session');
+const imageUrl = require('../../utils/image-url');
+const subscribeTemplate = require('../../constants/subscribe-template');
+
+function safeNormalizeImageUrls(value) {
+  if (imageUrl && typeof imageUrl.normalizeImageUrls === 'function') {
+    return imageUrl.normalizeImageUrls(value);
+  }
+  return Array.isArray(value) ? value.filter(Boolean) : [];
+}
+
+// 按显式视图语义区分个人订单与员工历史作业单，不按账号角色猜测接口。
+// 未携带 view 的普通链接（含微信通知落地页与历史链接）一律默认走用户个人订单接口，由后端校验订单归属；
+// 显式传入空值或未知大小写/值一律拒绝，避免参数异常时静默降级。
+function resolveDetailView(rawView, role) {
+  if (rawView === undefined || rawView === 'customer') {
+    return { view: 'customer', error: '' };
+  }
+  if (rawView === 'staff') {
+    if (role !== 'staff') {
+      return { view: '', error: '无权使用员工视图查看该订单' };
+    }
+    return { view: 'staff', error: '' };
+  }
+  return { view: '', error: '订单视图参数无效' };
+}
 
 const STATUS_MAP = {
   PENDING_DEPOSIT:        { label: '待存衣',     hint: '请前往所选柜机存入衣物',       icon: '/assets/icons/package-open.svg', color: 'blue' },
@@ -125,6 +149,7 @@ Page(newcomerTour.attachPage({
       return;
     }
     const orderId = options.orderId || options.id;
+    this._detailView = Object.prototype.hasOwnProperty.call(options, 'view') ? options.view : undefined;
     if (scanSceneKey) { this.loadOrderByScanScene(scanSceneKey); return; }
     if (!orderId || orderId === 'undefined' || orderId === 'null') {
       this.setData({ loading: false, loadError: '缺少订单信息，请重新扫描订单小程序码' });
@@ -152,14 +177,17 @@ Page(newcomerTour.attachPage({
   },
 
   async loadOrder(id) {
+    const resolved = resolveDetailView(this._detailView, authService.getRole());
+    if (resolved.error) {
+      this.setData({ loading: false, loadError: resolved.error });
+      wx.showToast({ title: resolved.error, icon: 'none' });
+      return;
+    }
     this.setData({ loading: true, loadError: '' });
     try {
-      const role = authService.getRole();
-      const response = role === 'staff'
+      const response = resolved.view === 'staff'
         ? await staffOrderApi.getStaffOrderById(id)
-        : role === 'manager'
-          ? await areaAdminApi.getAreaAdminOrderById(id)
-          : await orderApi.getOrderById(id);
+        : await orderApi.getOrderById(id);
       const statusHistory = (Array.isArray(response.statusList) ? response.statusList : [])
         .map((record) => {
           const status = normalizeStatus(record.orderStatus || record.status);
@@ -232,7 +260,7 @@ Page(newcomerTour.attachPage({
           price: item.price ?? item.unitPrice ?? item.estimatedUnitPrice,
           hasPrice: item.price !== undefined || item.unitPrice !== undefined || item.estimatedUnitPrice !== undefined,
         })) : [],
-        imageUrls: Array.isArray(response.imageUrls) ? response.imageUrls.filter(Boolean) : [],
+        imageUrls: safeNormalizeImageUrls(response.imageUrls),
         createdAtLabel: this._formatDateTime(response.createdAt),
         paidAtLabel: this._formatDateTime(response.paidAt),
         completedAtLabel: this._formatDateTime(response.completedAt),
@@ -256,12 +284,18 @@ Page(newcomerTour.attachPage({
         if (stepKey && !result[stepKey]) result[stepKey] = record;
         return result;
       }, {});
-      const progressSteps = STEPS.map((step, index) => ({
-        ...step,
-        done: activeIdx !== undefined && index < activeIdx,
-        active: activeIdx !== undefined && index === activeIdx,
-        time: historyByStatus[step.key] ? this._formatShortDateTime(historyByStatus[step.key].changedAt) : '',
-      }));
+      const progressSteps = STEPS.map((step, index) => {
+        const changedAt = historyByStatus[step.key] ? historyByStatus[step.key].changedAt : '';
+        const timeParts = changedAt ? this._formatStepTimeParts(changedAt) : { date: '', clock: '' };
+        return {
+          ...step,
+          done: activeIdx !== undefined && index < activeIdx,
+          active: activeIdx !== undefined && index === activeIdx,
+          time: changedAt ? this._formatShortDateTime(changedAt) : '',
+          timeDate: timeParts.date,
+          timeClock: timeParts.clock,
+        };
+      });
       this.setData({ order, statusInfo, progressSteps, loading: false });
     } catch (error) {
       this.setData({ loading: false, loadError: error.message || '订单信息加载失败' });
@@ -307,6 +341,21 @@ Page(newcomerTour.attachPage({
     const date = new Date(timestamp);
     const pad = (number) => String(number).padStart(2, '0');
     return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  },
+
+  _formatStepTimeParts(value) {
+    if (!value) return { date: '', clock: '' };
+    const timestamp = this._toTimestamp(value);
+    if (!timestamp) {
+      const parts = String(value).trim().split(/\s+/);
+      return { date: parts[0] || '', clock: parts[1] || '' };
+    }
+    const date = new Date(timestamp);
+    const pad = (number) => String(number).padStart(2, '0');
+    return {
+      date: `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+      clock: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+    };
   },
 
   previewImage(e) {
@@ -373,7 +422,10 @@ Page(newcomerTour.attachPage({
     if (!order || !order.orderId || !order.canDeposit || this.data.actionSubmitting) return;
     this.setData({ actionSubmitting: true });
     try {
-      const commandPayload = { orderId: order.orderId };
+      // 必须在点击“去开柜”的同步调用栈内直接发起一次性订阅消息授权。
+      if (subscribeTemplate && typeof subscribeTemplate.requestPaymentAndPickupSubscribe === 'function') {
+        await subscribeTemplate.requestPaymentAndPickupSubscribe();
+      }
       if (order.isRewashDeposit && !order.rewashDepositPrepared) {
         const result = await this.prepareRewashDeposit(order);
         const cabinetOperationId = getCabinetOperationId(result);
@@ -381,13 +433,30 @@ Page(newcomerTour.attachPage({
           throw new Error('反洗开柜操作创建失败，请稍后重试');
         }
       }
-      const outcome = await doorConfirmation.runDoorConfirmation({
-        send: () => deviceCommandApi.sendDeviceCommand(commandPayload),
-        confirmOpened: (result) => deviceCommandApi.confirmDepositOpened(order.orderId, result.cabinetOperationId),
+      const hasCabinetCoords = order.cabinetLatitude !== '' && order.cabinetLongitude !== ''
+        && order.cabinetLatitude !== null && order.cabinetLongitude !== null
+        && Number.isFinite(Number(order.cabinetLatitude))
+        && Number.isFinite(Number(order.cabinetLongitude));
+      const query = [
+        'mode=deposit',
+        `orderId=${encodeURIComponent(String(order.orderId))}`,
+        `cabinetType=${encodeURIComponent(String(order.cabinetType || 'small'))}`,
+        `storeName=${encodeURIComponent(String(order.cabinetName || order.storeName || ''))}`,
+        `serviceSiteName=${encodeURIComponent(String(order.serviceSiteName || ''))}`,
+        `serviceSitePhone=${encodeURIComponent(String(order.serviceSitePhone || ''))}`,
+      ];
+      if (hasCabinetCoords) {
+        query.push(
+          `cabinetLatitude=${encodeURIComponent(String(order.cabinetLatitude))}`,
+          `cabinetLongitude=${encodeURIComponent(String(order.cabinetLongitude))}`,
+        );
+      } else {
+        query.push('skipDistanceCheck=1');
+      }
+      wx.navigateTo({
+        url: `/pages/command-result/command-result?${query.join('&')}`,
+        fail: () => wx.showToast({ title: '开柜页面打开失败，请重试', icon: 'none' }),
       });
-      if (outcome === 'support') return;
-      wx.showToast({ title: '开柜流程已继续', icon: 'success' });
-      await this.loadOrder(order.orderId);
     } catch (error) {
       const cancelMessage = String(error && (error.errMsg || error.message) || '');
       if (!/cancel|取消/i.test(cancelMessage)) {

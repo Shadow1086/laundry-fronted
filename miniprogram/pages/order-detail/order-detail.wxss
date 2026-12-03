@@ -82,6 +82,9 @@ page { background: #f2f5f1; color: #17231f; font-family: 'PingFang SC', 'Hiragin
   flex-direction: column;
   align-items: center;
   flex: 1;
+  min-width: 0;
+  padding: 0 4rpx;
+  box-sizing: border-box;
   position: relative;
   color: #b5c0ba;
   font-size: 19rpx;
@@ -128,13 +131,27 @@ page { background: #f2f5f1; color: #17231f; font-family: 'PingFang SC', 'Hiragin
 .step-done .step-name, .step-active .step-name { color: #2e6f4e; font-weight: 600; }
 
 .step-time {
-  min-height: 26rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   margin-top: 8rpx;
   color: #9aaa9f;
-  font-size: 17rpx;
-  line-height: 1.2;
-  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+.step-time-date {
+  font-size: 18rpx;
+  line-height: 1.25;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.step-time-clock {
+  margin-top: 2rpx;
+  font-size: 20rpx;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .step-done .step-time, .step-active .step-time { color: #6f8d7d; }
@@ -313,9 +330,10 @@ page { background: #f2f5f1; color: #17231f; font-family: 'PingFang SC', 'Hiragin
 .item-count, .info-pending { font-size: 25rpx; }
 
 /* Readability pass: give labels and long values enough measure to reflow cleanly. */
-.progress-track { padding: 34rpx 28rpx 30rpx; }
-.progress-step { font-size: 23rpx; }
-.step-time { font-size: 21rpx; }
+.progress-track { padding: 34rpx 16rpx 28rpx; }
+.progress-step { font-size: 22rpx; }
+.step-time-date { font-size: 18rpx; }
+.step-time-clock { font-size: 20rpx; }
 .section-head { padding: 28rpx 0 20rpx; font-size: 25rpx; }
 .item-row { padding: 24rpx 0; }
 .item-name { font-size: 28rpx; }

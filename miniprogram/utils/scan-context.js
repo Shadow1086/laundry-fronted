@@ -30,16 +30,16 @@ function parse(options) {
     || (params.type === 'order' ? params.id : '');
   const cabinetId = input.cabinetId || input.cabinets || input.cabinet_id || input.cabinet || params.cabinetId
     || params.cabinets || params.cabinet_id || params.cabinet || (params.type === 'cabinet' ? params.id : '');
-  if (orderId) return { type: 'order', value: String(orderId), params };
   const explicitSceneKey = input.scanSceneKey || input.scan_scene_key || params.scanSceneKey || params.scan_scene_key;
   // 微信普通启动也可能带有数字 scene（例如 1001、1047），不能把它当成订单小程序码。
   // 订单小程序码使用后端生成的 24 位场景键，只有明确参数或足够长度的扫码场景才进入订单详情。
-  if (cabinetId) return { type: 'cabinet', value: String(cabinetId), name: input.cabinetName || params.name || '', params };
   const scanSceneKey = explicitSceneKey || source;
   const looksLikeOrderScene = Boolean(explicitSceneKey)
     || (Boolean(input.q) && /^[0-9A-Za-z_-]{16,32}$/.test(String(source)) && !/^\d+$/.test(String(source)))
     || (Boolean(input.scene) && /^[0-9A-Za-z_-]{16,}$/.test(String(source)));
-  if (looksLikeOrderScene) return { type: 'order-scene', value: String(scanSceneKey), params };
+  if (!cabinetId && looksLikeOrderScene) return { type: 'order-scene', value: String(scanSceneKey), params };
+  if (orderId) return { type: 'order', value: String(orderId), params };
+  if (cabinetId) return { type: 'cabinet', value: String(cabinetId), name: input.cabinetName || params.name || '', params };
   return { type: '', value: '', params };
 }
 
@@ -58,7 +58,7 @@ function buildLaunchUrl(options) {
   const path = String(input.path || '').replace(/^\//, '');
   if (!path) return '';
   const query = input.query || {};
-  const pairs = Object.keys(query).filter((key) => query[key] !== undefined && query[key] !== null && query[key] !== '')
+  const pairs = Object.keys(query).filter((key) => query[key] !== undefined && query[key] !== null && (query[key] !== '' || key === 'view'))
     .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(query[key])}`);
   if (input.scene) pairs.push(`scene=${encodeURIComponent(input.scene)}`);
   return `/${path}${pairs.length ? `?${pairs.join('&')}` : ''}`;

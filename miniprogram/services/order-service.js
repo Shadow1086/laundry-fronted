@@ -1,4 +1,5 @@
 const catalogApi = require('../api/catalog');
+const { normalizeImageUrls } = require('../utils/image-url');
 
 const TONES = ['tone-blue', 'tone-sand', 'tone-lilac', 'tone-green', 'tone-coral'];
 const GROUP_ICONS = [
@@ -57,7 +58,7 @@ function adaptItem(raw) {
   const rawImages = Array.isArray(raw.imageUrl)
     ? raw.imageUrl
     : (Array.isArray(raw.imageUrls) ? raw.imageUrls : [raw.imageUrl]);
-  const imageUrls = rawImages.filter(Boolean).slice(0, 3);
+  const imageUrls = normalizeImageUrls(rawImages).slice(0, 3);
   return {
     id: String(raw.id),
     name: raw.categoryName || '',

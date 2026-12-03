@@ -20,7 +20,13 @@
       <view wx:for="{{progressSteps}}" wx:key="key" class="progress-step {{item.done ? 'step-done' : ''}} {{item.active ? 'step-active' : ''}}">
         <view class="step-dot"></view>
         <view class="step-name">{{item.name}}</view>
-        <view wx:if="{{item.time}}" class="step-time">{{item.time}}</view>
+        <view wx:if="{{item.timeDate || item.timeClock || item.time}}" class="step-time">
+          <block wx:if="{{item.timeDate || item.timeClock}}">
+            <text wx:if="{{item.timeDate}}" class="step-time-date">{{item.timeDate}}</text>
+            <text wx:if="{{item.timeClock}}" class="step-time-clock">{{item.timeClock}}</text>
+          </block>
+          <text wx:else class="step-time-clock">{{item.time}}</text>
+        </view>
       </view>
     </view>
 

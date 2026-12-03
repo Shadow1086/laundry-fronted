@@ -9,6 +9,7 @@ const ROLE_LANDING = {
   [ROLE.STAFF]: '/pages/laundry-staff/index',
 };
 const PUBLIC_ROUTES = ['pages/home/index', 'pages/legal/index', 'pages/order-create/index', session.AUTH_ROUTE];
+const SCAN_LAUNCH_SCENES = [1011, 1012, 1013, 1047, 1048, 1049];
 
 App({
   onLaunch: function () {
@@ -67,6 +68,11 @@ App({
       wx.reLaunch({ url });
       return true;
     }
+    if (scanned.type === 'order' && options.path === 'pages/order-detail/order-detail'
+      && options.query?.scanEntry !== '1' && !options.query?.q
+      && !SCAN_LAUNCH_SCENES.includes(Number(options.scene))) {
+      return false;
+    }
     if (scanned.type === 'order-scene' || scanned.type === 'order') {
       session.consumePendingCabinetScene();
       session.consumePendingLaunch();
@@ -87,8 +93,7 @@ App({
   onShow: function (options) {
     // 首次 onShow 已由 onLaunch 处理；后续扫码唤起要使用本次参数。
     if (this._initialShowHandled) {
-      const scanLaunchScenes = [1011, 1012, 1013, 1047, 1048, 1049];
-      if (options && scanLaunchScenes.includes(Number(options.scene)) && this._handleScanLaunch(options)) return;
+      if (options && SCAN_LAUNCH_SCENES.includes(Number(options.scene)) && this._handleScanLaunch(options)) return;
     } else {
       this._initialShowHandled = true;
     }
