@@ -14,6 +14,8 @@ Page({
   data: {
     phoneAuthorized: false,
     nickname: '',
+    nicknameStepVisible: false,
+    nicknameSaving: false,
     agreementAccepted: false,
     loading: false,
     message: '',
@@ -64,17 +66,31 @@ Page({
     if (!this.data.agreementAccepted || !loginCode || !phoneCode || this.data.loading) return;
     this.setData({ loading: true, message: '正在登录…', messageType: 'info' });
     try {
-      const result = await authService.login({
-        loginCode,
-        phoneCode,
-        ...(this.data.nickname ? { nickname: this.data.nickname } : {}),
-      });
-      if (result.nicknameSaved === false) {
-        wx.showToast({ title: '昵称暂未保存，可稍后在账号信息中修改', icon: 'none' });
+      const result = await authService.login({ loginCode, phoneCode });
+      if (result.signUpFirst) {
+        this.setData({ loading: false, nicknameStepVisible: true, message: '', messageType: '' });
+        return;
       }
       this._redirectByRole();
     } catch (error) {
-      this.setData({ loading: false, phoneAuthorized: false, message: errorUtil.getMessage(error, '登录失败，请稍后再试'), messageType: 'error' });
+      this.setData({ loading: false, phoneAuthorized: false, message: errorUtil.getMessage(error, '登录失败，请重试'), messageType: 'error' });
+    }
+  },
+
+  skipNickname() {
+    this.setData({ nickname: '' });
+    return this.submitNickname();
+  },
+
+  async submitNickname() {
+    if (!this.data.nicknameStepVisible || this.data.nicknameSaving) return;
+    this.setData({ nicknameSaving: true, message: '' });
+    try {
+      await authService.updateNewAccountNickname(this.data.nickname);
+      this.setData({ loading: false, nicknameSaving: false, nicknameStepVisible: false, agreementAccepted: false, nickname: '' });
+      this._redirectByRole();
+    } catch (error) {
+      this.setData({ nicknameSaving: false, message: errorUtil.getMessage(error, '昵称保存失败，请重试'), messageType: 'error' });
     }
   },
 

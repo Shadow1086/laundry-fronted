@@ -16,11 +16,14 @@ Component({
         loginLoading: false,
         loginMessage: '',
         nickname: '',
+        nicknameStepVisible: false,
+        nicknameSaving: false,
+        pendingOnboarding: null,
     },
     methods: {
         preventTouchMove() {},
         dismiss() {
-            if (this.data.loginLoading) return;
+            if (this.data.loginLoading || this.data.nicknameStepVisible || this.data.nicknameSaving) return;
             this.setData({ agreementAccepted: false, loginMessage: '', nickname: '' });
             this.triggerEvent('dismiss');
         },
@@ -50,19 +53,37 @@ Component({
                         const loginResult = await authService.login({
                             loginCode: result.code,
                             phoneCode: detail.code,
-                            ...(this.data.nickname ? { nickname: this.data.nickname } : {}),
                         });
-                        if (loginResult.nicknameSaved === false) {
-                            wx.showToast({ title: '昵称暂未保存，可稍后在账号信息中修改', icon: 'none' });
+                        if (loginResult.signUpFirst) {
+                            this.setData({ loginLoading: false, nicknameStepVisible: true, pendingOnboarding: loginResult.onboarding });
+                            return;
                         }
-                        this.setData({ loginLoading: false, agreementAccepted: false, nickname: '' });
-                        this.triggerEvent('success', { user: loginResult.user, onboarding: loginResult.onboarding });
+                        this.finishLogin(loginResult);
                     } catch (error) {
-                        this.setData({ loginLoading: false, loginMessage: errorUtil.getMessage(error, '登录失败，请稍后再试') });
+                        this.setData({ loginLoading: false, loginMessage: errorUtil.getMessage(error, '登录失败，请重试') });
                     }
                 },
                 fail: () => this.setData({ loginLoading: false, loginMessage: '微信登录失败，请重试' }),
             });
+        },
+
+        skipNickname() {
+            this.setData({ nickname: '' });
+            return this.submitNickname();
+        },
+        async submitNickname() {
+            if (!this.data.nicknameStepVisible || this.data.nicknameSaving) return;
+            this.setData({ nicknameSaving: true, loginMessage: '' });
+            try {
+                const user = await authService.updateNewAccountNickname(this.data.nickname);
+                this.finishLogin({ user, onboarding: this.data.pendingOnboarding });
+            } catch (error) {
+                this.setData({ nicknameSaving: false, loginMessage: errorUtil.getMessage(error, '昵称保存失败，请重试') });
+            }
+        },
+        finishLogin(loginResult) {
+            this.setData({ loginLoading: false, nicknameSaving: false, agreementAccepted: false, nickname: '', nicknameStepVisible: false, pendingOnboarding: null });
+            this.triggerEvent('success', { user: loginResult.user, onboarding: loginResult.onboarding });
         },
         handleNicknameInput(e) {
             this.setData({ nickname: String(e.detail.value || '').trim() });

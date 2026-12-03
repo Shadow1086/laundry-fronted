@@ -2,7 +2,6 @@ const authService = require('../../services/auth-service');
 const errorUtil = require('../../utils/error');
 const orderApi = require('../../api/order');
 const serviceConfigApi = require('../../api/service-config');
-const membershipApi = require('../../api/membership');
 const newcomerTour = require('../../services/newcomer-tour');
 
 Page({
@@ -10,9 +9,6 @@ Page({
     userName: '洛克用户',
     phone: '未绑定手机号',
     phoneLoading: false,
-    membershipSubmitting: false,
-    isMember: false,
-    membershipExpiresAt: '',
     servicePhoneLoading: false,
     contactPanelVisible: false,
     servicePhones: [],
@@ -30,7 +26,6 @@ Page({
       { label: '扫码取衣', icon: '/assets/icons/scan-line.svg', tone: 'function-slate' },
       { label: '优惠券', icon: '/assets/icons/ticket-percent.svg', tone: 'function-amber' },
       { label: '门店地图', icon: '/assets/icons/map-pinned.svg', tone: 'function-teal' },
-      { label: '会员权益', icon: '/assets/icons/crown.svg', tone: 'function-rose' },
       { label: '联系客服', icon: '/assets/icons/headset.svg', tone: 'function-green' },
       { label: '使用帮助', icon: '/assets/icons/info.svg', tone: 'function-blue', isHelp: true },
     ],
@@ -56,14 +51,7 @@ Page({
       phone: authService.maskTelephone(user.telephone),
       // 普通用户不展示管理员入口，避免点进去再被拦回来。
       canAccessAdmin: authService.canAccessAdmin(),
-      isMember: Boolean(user.isMember),
-      membershipExpiresAt: this.formatMembershipExpiry(user.membershipExpiresAt),
     });
-  },
-  formatMembershipExpiry(value) {
-    if (!value) return '';
-    const text = String(value).replace('T', ' ');
-    return text.length >= 10 ? text.slice(0, 16) : text;
   },
   async loadOrderStats() {
     try {
@@ -88,47 +76,6 @@ Page({
   goAdmin() {
     if (!authService.canAccessAdmin()) return;
     wx.navigateTo({ url: '/pages/admin-entry/index' });
-  },
-  async openMember() {
-    if (this.data.membershipSubmitting) return;
-    const confirmed = await new Promise((resolve) => {
-      wx.showModal({
-        title: '购买会员年卡',
-        content: '会员年卡 ¥36，有效期一年，购买后下单自动享受会员价。',
-        confirmText: '立即购买',
-        cancelText: '暂不购买',
-        success: ({ confirm }) => resolve(confirm),
-        fail: () => resolve(false),
-      });
-    });
-    if (!confirmed) return;
-    this.setData({ membershipSubmitting: true });
-    wx.showLoading({ title: '正在创建订单' });
-    try {
-      const payment = await membershipApi.purchase(`membership-${Date.now()}`);
-      wx.hideLoading();
-      if (!payment || !payment.timeStamp || !payment.nonceStr || !payment.package || !payment.paySign) {
-        throw new Error('会员支付参数不完整，请稍后重试');
-      }
-      await new Promise((resolve, reject) => wx.requestPayment({
-        timeStamp: payment.timeStamp,
-        nonceStr: payment.nonceStr,
-        package: payment.package,
-        signType: payment.signType || 'RSA',
-        paySign: payment.paySign,
-        success: resolve,
-        fail: reject,
-      }));
-      await authService.fetchAndSaveProfile();
-      this.syncUser();
-      wx.showToast({ title: '会员购买成功', icon: 'success' });
-    } catch (error) {
-      wx.hideLoading();
-      const message = error && /cancel/i.test(error.errMsg || '') ? '已取消购买' : errorUtil.getMessage(error, '会员购买失败，请重试');
-      wx.showToast({ title: message, icon: 'none' });
-    } finally {
-      this.setData({ membershipSubmitting: false });
-    }
   },
   editProfile() { wx.navigateTo({ url: '/pages/profile-edit/index' }); },
   scanCabinet() { wx.navigateTo({ url: '/pages/order-list/order-list?filter=active' }); },
@@ -206,7 +153,6 @@ Page({
     if (label === '联系客服') return this.callServicePhone();
     if (label === '门店地图') return wx.navigateTo({ url: '/pages/cabinet-map/index' });
     if (label === '账号信息') return wx.navigateTo({ url: '/pages/profile-edit/index' });
-    if (label === '会员权益') return this.openMember();
     if (label === '优惠券') return wx.showToast({ title: '暂无可用优惠券', icon: 'none' });
     wx.showToast({ title: `${label}功能准备中`, icon: 'none' });
   },

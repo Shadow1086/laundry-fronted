@@ -5,7 +5,6 @@ const errorUtil = require('../../utils/error');
 const session = require('../../utils/session');
 const { ROLE } = require('../../constants/role');
 const orderApi = require('../../api/order');
-const membershipApi = require('../../api/membership');
 const locationService = require('../../services/location-service');
 
 const ROLE_LANDING = {
@@ -18,6 +17,8 @@ Page(newcomerTour.attachPage({
   data: {
     userName: '洛克用户',
     nickname: '',
+    nicknameStepVisible: false,
+    nicknameSaving: false,
     phoneBound: false,
     selectedStore: 'GZ明祥园点',
     stores: cabinetService.getStores(),
@@ -30,7 +31,6 @@ Page(newcomerTour.attachPage({
     storesLoading: true,
     storesMessage: '',
     selectedStoreInfo: null,
-    isMember: false,
     newcomerVisible: false,
     newcomerUserKey: '',
   },
@@ -203,7 +203,7 @@ Page(newcomerTour.attachPage({
       wx.showToast({ title: '支付成功', icon: 'success' });
       this._lastPromptOrderKey = '';
       wx.navigateTo({
-        url: `/pages/order-detail/order-detail?orderId=${encodeURIComponent(String(order.orderId))}`,
+        url: `/pages/order-detail/order-detail?orderId=${encodeURIComponent(String(order.orderId))}&view=customer`,
       });
     } catch (error) {
       const message = error && /cancel/i.test(error.errMsg || '')
@@ -216,7 +216,7 @@ Page(newcomerTour.attachPage({
   },
 
   async promptNearbyCabinet(order) {
-    const detailUrl = `/pages/order-detail/order-detail?orderId=${encodeURIComponent(String(order.orderId))}`;
+    const detailUrl = `/pages/order-detail/order-detail?orderId=${encodeURIComponent(String(order.orderId))}&view=customer`;
     try {
       const location = await locationService.getCurrentLocation();
       const stores = await cabinetService.loadStores(location);
@@ -246,6 +246,7 @@ Page(newcomerTour.attachPage({
   },
 
   dismissAuth() {
+    if (this.data.nicknameStepVisible || this.data.nicknameSaving) return;
     this.setData({ authVisible: false, loginMessage: '', agreementAccepted: false, nickname: '' });
   },
 
@@ -282,7 +283,6 @@ Page(newcomerTour.attachPage({
     this.setData({
       userName: name,
       phoneBound: Boolean(user.telephone),
-      isMember: Boolean(user.isMember),
     });
   },
 
@@ -309,35 +309,56 @@ Page(newcomerTour.attachPage({
     if (!this.data.agreementAccepted || !loginCode || !phoneCode || this.data.loginLoading) return;
     this.setData({ loginLoading: true, loginMessage: '' });
     try {
-      const result = await authService.login({
-        loginCode,
-        phoneCode,
-        ...(this.data.nickname ? { nickname: this.data.nickname } : {}),
-      });
-      if (result.nicknameSaved === false) {
-        wx.showToast({ title: '昵称暂未保存，可稍后在账号信息中修改', icon: 'none' });
-      }
-      this.setData({ authVisible: false, agreementAccepted: false, nickname: '' });
-      const pendingLaunch = session.consumePendingLaunch();
-      if (pendingLaunch) {
-        wx.reLaunch({ url: require('../../utils/scan-context').resolvePendingLaunch(pendingLaunch, authService.getRole()) });
+      const result = await authService.login({ loginCode, phoneCode });
+      if (result.signUpFirst) {
+        this.setData({ loginLoading: false, nicknameStepVisible: true, loginMessage: '' });
         return;
       }
-      const landing = ROLE_LANDING[authService.getRole()];
-      if (landing) {
-        wx.reLaunch({ url: landing });
-        return;
-      }
-      this.setData({ loginLoading: false, authenticated: true });
-      wx.showTabBar({ animation: true });
-      this.syncUser();
-      if (!this.showNewcomerGuide()) this.checkPendingOrder();
+      this.finishLogin();
     } catch (error) {
       this.setData({
         loginLoading: false,
         loginMessage: errorUtil.getMessage(error, '登录失败，请稍后再试'),
       });
     }
+  },
+
+
+  skipNickname() {
+    this.setData({ nickname: '' });
+    return this.submitNickname();
+  },
+
+  async submitNickname() {
+    if (!this.data.nicknameStepVisible || this.data.nicknameSaving) return;
+    this.setData({ nicknameSaving: true, loginMessage: '' });
+    try {
+      await authService.updateNewAccountNickname(this.data.nickname);
+      this.finishLogin();
+    } catch (error) {
+      this.setData({
+        nicknameSaving: false,
+        loginMessage: errorUtil.getMessage(error, '昵称保存失败，请重试'),
+      });
+    }
+  },
+
+  finishLogin() {
+    this.setData({ authVisible: false, agreementAccepted: false, nickname: '', nicknameStepVisible: false, nicknameSaving: false });
+    const pendingLaunch = session.consumePendingLaunch();
+    if (pendingLaunch) {
+      wx.reLaunch({ url: require('../../utils/scan-context').resolvePendingLaunch(pendingLaunch, authService.getRole()) });
+      return;
+    }
+    const landing = ROLE_LANDING[authService.getRole()];
+    if (landing) {
+      wx.reLaunch({ url: landing });
+      return;
+    }
+    this.setData({ loginLoading: false, authenticated: true });
+    wx.showTabBar({ animation: true });
+    this.syncUser();
+    if (!this.showNewcomerGuide()) this.checkPendingOrder();
   },
 
   scanCabinet(e) {
@@ -368,44 +389,6 @@ Page(newcomerTour.attachPage({
     wx.showToast({ title: '已切换营业点', icon: 'none' });
   },
   openCabinetMap() { wx.navigateTo({ url: '/pages/cabinet-map/index' }); },
-  async showMembership() {
-    if (!this.requireAuth() || this.data.handlingOrder) return;
-    const confirmed = await new Promise((resolve) => {
-      wx.showModal({
-        title: '购买会员年卡',
-        content: '会员年卡 ¥36，有效期一年，购买后下单自动享受会员价。',
-        confirmText: '立即购买',
-        cancelText: '暂不购买',
-        success: ({ confirm }) => resolve(confirm),
-        fail: () => resolve(false),
-      });
-    });
-    if (!confirmed) return;
-    this.setData({ handlingOrder: true });
-    try {
-      const payment = await membershipApi.purchase(`membership-${Date.now()}`);
-      if (!payment || !payment.timeStamp || !payment.nonceStr || !payment.package || !payment.paySign) {
-        throw new Error('会员支付参数不完整，请稍后重试');
-      }
-      await new Promise((resolve, reject) => wx.requestPayment({
-        timeStamp: payment.timeStamp,
-        nonceStr: payment.nonceStr,
-        package: payment.package,
-        signType: payment.signType || 'RSA',
-        paySign: payment.paySign,
-        success: resolve,
-        fail: reject,
-      }));
-      await authService.fetchAndSaveProfile();
-      this.syncUser();
-      wx.showToast({ title: '会员购买成功', icon: 'success' });
-    } catch (error) {
-      const message = error && /cancel/i.test(error.errMsg || '') ? '已取消购买' : errorUtil.getMessage(error, '会员购买失败，请重试');
-      wx.showToast({ title: message, icon: 'none' });
-    } finally {
-      this.setData({ handlingOrder: false });
-    }
-  },
   showPromotion() { wx.showToast({ title: '活动即将上线，敬请期待', icon: 'none' }); },
 
 }, 'home'));

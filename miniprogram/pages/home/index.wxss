@@ -78,6 +78,8 @@ page {
 }
 .auth-nickname-label { margin-top: 20rpx; color: #526b5d; font-size: 25rpx; }
 .auth-nickname-input { height: 76rpx; margin-top: 10rpx; padding: 0 18rpx; border: 1rpx solid #deebe2; border-radius: 14rpx; color: #17231f; background: #f8fbf9; font-size: 27rpx; }
+.auth-skip, .skip-button, .login-skip { min-height: 72rpx; margin: 12rpx 0 0; color: #60786b; background: transparent; font-size: 25rpx; }
+.auth-skip::after, .skip-button::after, .login-skip::after { border: 0; }
 .auth-card { max-height: 90vh; overflow-y: auto; }
 
 .auth-button {
@@ -666,6 +668,14 @@ page {
 .section-title {
   font-size: 31rpx;
   font-weight: 700;
+}
+
+.current-location {
+  display: block;
+  margin-top: 6rpx;
+  color: #819188;
+  font-size: 22rpx;
+  font-weight: 400;
 }
 
 .section-action {

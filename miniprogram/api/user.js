@@ -9,4 +9,13 @@ function updateMe(payload) {
   return request({ url: `${env.apiBaseUrl}/api/miniapp/user/me`, method: 'PATCH', data: payload });
 }
 
-module.exports = { getMe, updateMe };
+function updateNewAccountNickname(nickname) {
+  return request({
+    url: `${env.apiBaseUrl}/api/miniapp/user/me/nickName`,
+    method: 'PATCH',
+    data: JSON.stringify(String(nickname || '').trim()),
+    header: { 'content-type': 'application/json' },
+  });
+}
+
+module.exports = { getMe, updateMe, updateNewAccountNickname };

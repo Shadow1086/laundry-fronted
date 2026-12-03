@@ -37,7 +37,7 @@ function normalizeSession(payload) {
     throw error;
   }
   const user = normalizeUser(body.user || body.userInfo || body.profile || body);
-  return { token: body.token, user };
+  return { token: body.token, user, signUpFirst: Boolean(body.signUpFirst) };
 }
 
 function normalizeUser(source) {
@@ -165,28 +165,34 @@ async function updateProfile(payload) {
 }
 
 async function login(payload) {
-  const requestPayload = { ...(payload || {}) };
-  const nickname = String(requestPayload.nickname || '').trim();
-  delete requestPayload.nickname;
-  const session = await authApi.login(requestPayload);
-  saveSession(session);
-  let user = await fetchAndSaveProfile();
-  let nicknameSaved;
-  if (nickname) {
-    const mobile = user && (user.telephone || user.mobile);
-    if (mobile) {
-      try {
-        user = await updateProfile({ username: nickname, mobile });
-        nicknameSaved = true;
-      } catch (e) {
-        nicknameSaved = false;
-      }
-    } else {
-      nicknameSaved = false;
-    }
-  }
+  const session = await authApi.login({ ...(payload || {}) });
+  const normalizedSession = saveSession(session);
+  const user = await fetchAndSaveProfile();
   const token = getToken();
-  return { token, user, onboarding: newcomerCoordinator.getStatus(user, token), ...(nickname ? { nicknameSaved } : {}) };
+  return {
+    token,
+    user,
+    signUpFirst: normalizedSession.signUpFirst,
+    onboarding: newcomerCoordinator.getStatus(user, token),
+  };
+}
+
+async function updateNewAccountNickname(nickname) {
+  const response = await userApi.updateNewAccountNickname(nickname);
+  const profile = response && (response.user || response.userInfo || response.profile || response.data) || response || {};
+  const current = getCurrentUser() || {};
+  const normalized = normalizeUser(profile);
+  const updated = {
+    ...current,
+    ...normalized,
+    id: normalized.id || current.id,
+    accountType: profile.accountType || current.accountType,
+    onboardingAccountType: profile.accountType || getOnboardingAccountType(current),
+    username: normalized.username || current.username,
+    telephone: normalized.telephone || current.telephone,
+  };
+  storage.set(storageKey.user, updated);
+  return updated;
 }
 
 function clearSession() {
@@ -212,4 +218,5 @@ module.exports = {
   requireRole,
   saveSession,
   updateProfile,
+  updateNewAccountNickname,
 };

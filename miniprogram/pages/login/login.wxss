@@ -7,5 +7,7 @@ page { background: #eff5f1; color: #173126; }
 .nickname-field { margin-top: 22rpx; }
 .nickname-label { color: #526b5d; font-size: 25rpx; }
 .nickname-input { height: 76rpx; margin-top: 10rpx; padding: 0 18rpx; border: 1rpx solid #deebe2; border-radius: 14rpx; color: #17231f; background: #f8fbf9; font-size: 27rpx; }
+.skip-button { min-height: 72rpx; margin-top: 12rpx; color: #60786b; background: transparent; font-size: 25rpx; }
+.skip-button::after { border: 0; }
 .login-copy, .phone-preview-note, .inline-message { font-size: 25rpx; }
 .agreement-consent { font-size: 25rpx; line-height: 1.65; }

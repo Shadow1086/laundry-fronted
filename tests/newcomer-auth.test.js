@@ -13,9 +13,9 @@ function load(file, dependencies, globals = {}) {
     return module.exports;
 }
 
-function setup(source = { id: 'A', accountType: 'CUSTOMER' }, profile = {}) {
+function setup(source = { id: 'A', accountType: 'CUSTOMER' }, profile = {}, signUpFirst = false) {
     const values = new Map();
-    const calls = { navigation: [], modals: [], events: [], toasts: [] };
+    const calls = { navigation: [], modals: [], events: [], toasts: [], logins: [], nicknames: [] };
     const wx = {
         getStorageSync: (key) => values.get(key),
         setStorageSync: (key, value) => values.set(key, value),
@@ -30,8 +30,9 @@ function setup(source = { id: 'A', accountType: 'CUSTOMER' }, profile = {}) {
     const coordinator = load('services/newcomer-coordinator.js', { './newcomer-onboarding-service': state }, { wx });
     const session = { getToken: () => values.get('token'), consumeAuthPrompt: () => false, consumePendingLaunch: () => '' };
     const auth = load('services/auth-service.js', {
-        '../api/auth': { login: async () => ({ token: 'test-token', user: source }) },
-        '../api/user': { getMe: async () => profile, updateMe: async () => ({ username: 'nickname' }) },
+        '../api/auth': { login: async (payload) => { calls.logins.push(payload); return { token: 'test-token', user: source, signUpFirst }; } },
+        '../api/user': { getMe: async () => profile, updateMe: async () => ({ username: 'nickname' }),
+            updateNewAccountNickname: async (nickname) => { calls.nicknames.push(nickname); return { nickname: nickname || 'Lk-random' }; } },
         '../utils/session': session,
         '../utils/storage': { get: (key) => values.get(key), set: (key, value) => values.set(key, value) },
         '../constants/storage-key': { token: 'token', user: 'user' },
@@ -68,11 +69,68 @@ function setup(source = { id: 'A', accountType: 'CUSTOMER' }, profile = {}) {
 
 test('auth preserves explicit type and stable id after partial profile and nickname save', async () => {
     const env = setup({ id: 'A', accountType: 'CUSTOMER', mobile: '13800000000' });
-    const result = await env.auth.login({ nickname: 'nickname' });
+    const result = await env.auth.login({});
     assert.equal(result.user.id, 'A');
     assert.equal(result.user.onboardingAccountType, 'CUSTOMER');
-    assert.equal(result.nicknameSaved, true);
+    assert.equal(result.signUpFirst, false);
+    assert.equal(env.calls.nicknames.length, 0);
     assert.equal(result.onboarding.shouldShow, true);
+});
+
+test('new account nickname initialization runs only after signUpFirst login and accepts skip', async () => {
+    const existing = setup({ id: 'old', accountType: 'CUSTOMER' }, {}, false);
+    const existingResult = await existing.auth.login({ nickname: 'ignored' });
+    assert.equal(existingResult.signUpFirst, false);
+    assert.equal(existing.calls.nicknames.length, 0);
+
+    const newcomer = setup({ id: 'new', accountType: 'CUSTOMER' }, {}, true);
+    const loginResult = await newcomer.auth.login({});
+    assert.equal(loginResult.signUpFirst, true);
+    assert.equal(newcomer.calls.nicknames.length, 0);
+    const user = await newcomer.auth.updateNewAccountNickname('');
+    assert.equal(newcomer.calls.nicknames.length, 1);
+    assert.equal(newcomer.calls.nicknames[0], '');
+    assert.equal(user.username, 'Lk-random');
+});
+
+test('all login entry points gate nickname initialization on signUpFirst', async () => {
+    for (const file of ['pages/home/index.js', 'pages/login/login.js', 'components/login-sheet/index.js']) {
+        const env = setup({ id: 'new', accountType: 'CUSTOMER' }, {}, true);
+        const page = env.page(file);
+        page.data.agreementAccepted = true;
+        if (file.includes('login-sheet')) {
+            await page.handlePhoneNumber({ detail: { code: 'phone' } });
+            await new Promise(setImmediate);
+        } else if (file.includes('home')) {
+            await page.loginWithCodes('wx', 'phone');
+        } else {
+            await page.loginWithCodes('wx', 'phone');
+        }
+        assert.equal(page.data.nicknameStepVisible, true, file);
+        assert.equal(env.calls.nicknames.length, 0, file);
+        page.data.nickname = 'not used when skipping';
+        await page.skipNickname();
+        assert.deepEqual(env.calls.nicknames, [''], file);
+        assert.equal(page.data.nicknameStepVisible, false, file);
+    }
+});
+
+test('all login entry points submit an authorized nickname once for a new account', async () => {
+    for (const file of ['pages/home/index.js', 'pages/login/login.js', 'components/login-sheet/index.js']) {
+        const env = setup({ id: 'new', accountType: 'CUSTOMER' }, {}, true);
+        const page = env.page(file);
+        page.data.agreementAccepted = true;
+        if (file.includes('login-sheet')) {
+            await page.handlePhoneNumber({ detail: { code: 'phone' } });
+            await new Promise(setImmediate);
+        } else {
+            await page.loginWithCodes('wx', 'phone');
+        }
+        page.handleNicknameInput({ detail: { value: '新用户昵称' } });
+        await page.submitNickname();
+        assert.deepEqual(env.calls.nicknames, ['新用户昵称'], file);
+        assert.equal(page.data.nicknameStepVisible, false, file);
+    }
 });
 
 test('auth excludes default customer, role aliases, staff, admin and missing identities', async () => {
