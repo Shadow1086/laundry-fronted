@@ -3,6 +3,14 @@ const staffOrderApi = require('../../api/staff-order');
 const orderApi = require('../../api/order');
 const { ROLE } = require('../../constants/role');
 const scanContext = require('../../utils/scan-context');
+const imageUrl = require('../../utils/image-url');
+
+function safeNormalizeImageUrls(value) {
+  if (imageUrl && typeof imageUrl.normalizeImageUrls === 'function') {
+    return imageUrl.normalizeImageUrls(value);
+  }
+  return (Array.isArray(value) ? value : [value]).filter(Boolean);
+}
 
 const STATUS_LABEL = {
   PENDING_DEPOSIT: '待存衣',
@@ -81,7 +89,7 @@ function adaptOrder(raw) {
                 || item.categoryNameSnapshot || item.categoryName || item.productName || '衣物',
             count: item.count ?? item.quantity ?? 1,
         })),
-        photos: (Array.isArray(rawPhotos) ? rawPhotos : [rawPhotos]).filter(Boolean),
+        photos: safeNormalizeImageUrls(rawPhotos),
     };
 }
 
@@ -238,7 +246,7 @@ Page({
     const orderId = e.currentTarget.dataset.id;
     if (this.data.mode === 'history') {
       wx.navigateTo({
-        url: `/pages/order-detail/order-detail?orderId=${encodeURIComponent(String(orderId))}`,
+        url: `/pages/order-detail/order-detail?orderId=${encodeURIComponent(String(orderId))}&view=staff`,
       });
       return;
     }
