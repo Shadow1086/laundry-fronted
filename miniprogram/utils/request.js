@@ -12,7 +12,11 @@ function handleResponse(resolve, reject, body, statusCode, failLabel) {
     return;
   }
   if (statusCode < 200 || statusCode >= 300) {
-    reject(new Error(body.message || `${failLabel}（${statusCode}）`));
+    const error = new Error(body.message || `${failLabel}（${statusCode}）`);
+    error.result = body.data;
+    error.code = body.code;
+    error.statusCode = statusCode;
+    reject(error);
     return;
   }
   // 后端业务码：0 为成功，非 0 为业务失败。

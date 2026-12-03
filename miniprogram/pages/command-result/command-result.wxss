@@ -90,11 +90,115 @@ page { background: #f3f6f4; color: #17231f; font-family: 'PingFang SC', 'Hiragin
 .failure-button::after, .failure-link::after { border: 0; }
 .failure-button.primary { color: #fff; background: #286e4f; }
 .failure-button.secondary { color: #283d32; background: #fff; border: 1rpx solid #d7e1da; }
+.failure-button.danger-outline { color: #a33b45; background: #fff; border: 1rpx solid #e7c5c9; }
 .failure-button[disabled] { opacity: .55; }
 .action-icon { flex-shrink: 0; width: 32rpx; height: 32rpx; }
 .primary .action-icon { filter: brightness(0) invert(1); }
 .failure-footer { display: flex; justify-content: center; padding-top: 8rpx; }
 .failure-link { margin: 0; padding: 16rpx 24rpx; min-height: 80rpx; color: #42654f; font-size: 26rpx; line-height: 1.7; background: transparent; }
+
+.compartment-pill {
+  margin-top: 16rpx;
+  padding: 6rpx 22rpx;
+  border-radius: 999rpx;
+  background: #e8f5ee;
+  color: #16593b;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.support-card {
+  background: #fff;
+  border-radius: 22rpx;
+  padding: 24rpx 28rpx;
+  border: 1rpx solid #e7ede9;
+}
+
+.failure-support-card {
+  margin-top: 12rpx;
+  margin-bottom: 12rpx;
+}
+
+.support-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding-bottom: 16rpx;
+  border-bottom: 1rpx solid #edf0ed;
+}
+
+.support-card-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1f3027;
+}
+
+.support-order-meta {
+  font-size: 22rpx;
+  color: #6b7a72;
+  text-align: right;
+}
+
+.support-contact-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.support-contact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #f1f4f2;
+}
+
+.support-contact-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 4rpx;
+}
+
+.support-contact-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.support-contact-label {
+  font-size: 23rpx;
+  color: #67776f;
+}
+
+.support-contact-phone {
+  margin-top: 4rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #17231f;
+}
+
+.support-dial-btn {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 12rpx 28rpx;
+  min-height: 0;
+  line-height: 1.4;
+  border-radius: 999rpx;
+  background: #e8f5ee;
+  color: #16593b;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.support-dial-btn::after { border: 0; }
+
+.support-empty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 0 4rpx;
+  font-size: 25rpx;
+  color: #42654f;
+}
 
 .card {
   padding: 32rpx 28rpx;

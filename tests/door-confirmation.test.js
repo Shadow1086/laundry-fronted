@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { runDoorConfirmation } = require('../miniprogram/services/door-confirmation');
+const { runDoorConfirmation, resolveSupportContacts, callSupport } = require('../miniprogram/services/door-confirmation');
 
 function setupWx(modalAnswers = []) {
   const calls = { modals: 0, phones: [] };
@@ -122,4 +122,44 @@ test('does not treat an explicit device rejection as an unconfirmed command', as
     confirmOpened: async () => assert.fail('should not confirm a rejected command'),
   }), /设备明确返回开锁失败/);
   assert.equal(calls.modals, 0);
+});
+
+test('resolveSupportContacts prioritizes current store phone and labels action sheet items', async () => {
+  const sheetItems = [];
+  const dialed = [];
+  global.wx = {
+    getStorageSync() { return ''; },
+    setStorageSync() {},
+    showToast() {},
+    showActionSheet(options) {
+      sheetItems.push(...options.itemList);
+      options.success({ tapIndex: 0 });
+    },
+    makePhoneCall(options) { dialed.push(options.phoneNumber); },
+    request(options) {
+      options.success({
+        statusCode: 200,
+        data: {
+          code: 0,
+          data: [
+            { phone: '4008001000', contactType: 'PLATFORM', description: '平台客服' },
+            { phone: '13800003333', contactType: 'SITE', serviceSiteId: 12, serviceSiteName: '明祥园门店' },
+          ],
+        },
+      });
+    },
+  };
+
+  const resolved = await resolveSupportContacts({
+    serviceSiteName: '明祥园门店',
+    serviceSitePhone: '13800003333',
+  });
+  assert.equal(resolved.primary.phone, '13800003333');
+  assert.equal(resolved.contacts.length, 2);
+  assert.equal(resolved.contacts[0].label, '明祥园门店');
+  assert.equal(resolved.contacts[1].label, '平台客服');
+
+  await callSupport({ serviceSiteName: '明祥园门店', serviceSitePhone: '13800003333' });
+  assert.deepEqual(sheetItems, ['明祥园门店 13800003333', '平台客服 4008001000']);
+  assert.deepEqual(dialed, ['13800003333']);
 });

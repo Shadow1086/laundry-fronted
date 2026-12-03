@@ -138,3 +138,54 @@ page { background: #f3f6f4; color: #17231f; font-family: 'PingFang SC', 'Hiragin
 .btn-hover { opacity: 0.72; }
 .member-price-notice { margin-top: 12rpx; color: #2f8a5a; font-size: 22rpx; }
 .section-title, .item-sub, .cabinet-tag, .price-hint, .member-price-notice { font-size: 25rpx; }
+
+.cabinet-alert {
+  margin-bottom: 20rpx;
+  padding: 24rpx 28rpx;
+  background: #fff7ed;
+  border: 1rpx solid #fed7aa;
+  border-radius: 22rpx;
+}
+
+.cabinet-alert-title {
+  color: #9a3412;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.cabinet-alert-desc {
+  margin-top: 8rpx;
+  color: #7c2d12;
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.support-inline-list {
+  margin-top: 18rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid #fde6c4;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.support-inline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.support-inline-info { min-width: 0; flex: 1; }
+.support-inline-label { color: #9a3412; font-size: 22rpx; }
+.support-inline-phone { margin-top: 4rpx; color: #1f3027; font-size: 28rpx; font-weight: 600; }
+
+.support-inline-btn {
+  flex-shrink: 0;
+  padding: 12rpx 26rpx;
+  border-radius: 999rpx;
+  background: #286e4f;
+  color: #fff;
+  font-size: 24rpx;
+  font-weight: 600;
+}

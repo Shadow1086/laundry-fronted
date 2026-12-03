@@ -50,13 +50,27 @@
     <view class="price-hint">最终费用以商家验收确认为准</view>
   </view>
 
+  <view wx:if="{{cabinetIssueMessage}}" class="cabinet-alert">
+    <view class="cabinet-alert-title">柜机状态异常</view>
+    <view class="cabinet-alert-desc">{{cabinetIssueMessage}}，订单尚未创建，您可以点击下方按钮再次尝试，或联系门店处理。</view>
+    <view wx:if="{{supportContacts.length}}" class="support-inline-list">
+      <view wx:for="{{supportContacts}}" wx:key="phone" class="support-inline-row">
+        <view class="support-inline-info">
+          <view class="support-inline-label">{{item.label}}</view>
+          <view class="support-inline-phone">{{item.phone}}</view>
+        </view>
+        <view class="support-inline-btn" hover-class="btn-hover" data-phone="{{item.phone}}" bindtap="dialSupportPhone">拨打</view>
+      </view>
+    </view>
+  </view>
+
   <view class="action-bar">
     <view class="btn-cancel" hover-class="btn-hover" bindtap="cancel">取消</view>
     <view
       id="guide-submit" class="btn-confirm {{submitting ? 'btn-loading' : ''}}"
       hover-class="{{submitting ? '' : 'btn-hover'}}"
       bindtap="confirmOrder"
-    >{{submitting ? '提交中…' : '确认下单'}}</view>
+    >{{submitting ? '检测柜机中…' : (cabinetIssueMessage ? '再次尝试开柜' : '确认下单并开柜')}}</view>
   </view>
 
 </view>
