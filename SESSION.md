@@ -1,5 +1,20 @@
 # SESSION
 
+## 2026-11-19 新用户昵称授权登录
+
+- 登录请求只提交微信登录凭证和手机号授权凭证。`signUpFirst` 为 `false` 时直接进入原登录后流程，为 `true` 时才显示昵称步骤。
+- 新用户填写昵称和跳过昵称都会调用一次 `/api/miniapp/user/me/nickName`；跳过时传空字符串，由后端生成随机昵称。老用户不调用该接口。
+- 覆盖首页授权弹层、独立登录页和登录弹层。修复登录弹层方法分隔符语法错误，并在独立登录页昵称提交成功后关闭昵称步骤和清理表单状态。
+- `node --check` 检查 `auth-service.js`、首页、登录页、登录弹层和 `api/user.js` 通过。`node --test tests/login-consent.test.js tests/newcomer-auth.test.js` 通过 21/21。`node --test tests/*.test.js` 通过 96/96，0 skipped。`git diff --check` 通过。
+- 首次后端编译未通过是因为工具进程没有加载 shell 中的 `JAVA_HOME`，当时使用了 Corretto 11.0.30。显式使用 `/Volumes/study/Development/00_java/jdk-21.0.9+10/Contents/Home` 后，`./mvnw -pl laundry-service-server -am -DskipTests compile` 已通过，结果为 `BUILD SUCCESS`。
+- 登录真实手机号授权和在线后端接口未在微信客户端实测。本轮测试验证三个入口对 `signUpFirst` 的分支及昵称接口调用次数。
+
+## 2026-11-19 首页信息层级收敛
+
+- 首页移除品牌口号、欢迎区辅助说明、智能柜服务标签、主操作卡片下方解释和独立位置提示。
+- 当前地址并入“附近柜机”标题区域并保留地图点击入口，原有下单、取衣、登录、订单、会员和柜机选择事件不变。
+- `node --test tests/*.test.js` 通过，93/93；改动文件 `git diff --check` 通过。
+
 ## 2026-10-31: Newcomer demo order detail matched to customer screen
 
 - Reworked `pages/newcomer-order-demo/index` to match the supplied customer order-detail screen: purple `待取件` status header, six-step progress track, order information, price information, and the red `取消订单` action.
@@ -42,3 +57,9 @@
 - WeChat DevTools CLI: `/Applications/wechatwebdevtools.app/Contents/MacOS/cli preview --project "$PWD" --port 15959 --qr-format image --qr-output <RUN_TMP>/preview-qr.png --info-output <RUN_TMP>/preview-info.json` succeeded for AppID `wx27ac2df8b79bf92a`, producing a 760.1 KB preview package and QR artifact. The existing DevTools process already owned port 15959 before this run; CLI `close` closed the project but did not terminate that pre-existing IDE process, so it was not killed.
 - Final preview after the last tour-route cleanup also succeeded: 760.0 KB package (778,257 bytes), using the same port and local QR/info artifacts.
 - The visual-qa skill was reviewed. Full mini-program viewport screenshots and device interaction were not available through the DevTools CLI surface in this environment; source-level layout checks and the preview compile were completed instead. Physical device scan, authenticated order flows, payments, cabinet actions, and printing remain unverified by design.
+
+## 2026-12-01 小程序个人订单详情路由
+
+- 区域管理员、员工和普通用户打开个人订单及旧链接时，详情页按订单归属接口加载。员工历史入口保留员工视图，扫码入口仍进入角色工作页。
+- 修复前，页面测试记录到区域管理员进入管理端接口，冷启动旧详情链接也被重定向到区域工作页。修复后，显式与默认个人视图、员工历史、权限拒绝、登录恢复、冷启动和扫描优先级均通过 Node 生命周期测试。
+- 本轮聚焦测试 27/27，全量测试 110/110，均无跳过。测试使用合成订单和接口替身，未访问真实服务。
